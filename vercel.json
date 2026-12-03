@@ -16,10 +16,6 @@
           "value": "max-age=63072000; includeSubDomains"
         },
         {
-          "key": "Access-Control-Allow-Origin",
-          "value": "https://baddies-beryl.vercel.app"
-        },
-        {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
         },
