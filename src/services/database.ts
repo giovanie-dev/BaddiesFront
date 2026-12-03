@@ -1,249 +1,226 @@
-import type { EncryptedHistory, StoredHistory  } from "./historyTypes";
-
+import type { EncryptedHistory, StoredHistory } from "./historyTypes";
+import type { LegacyHistory } from "./historyTypes";
 
 // Responsable de la communication avec IndexedDB
 const databaseName = "baddies-history";
 const oldStore = "episodes";
 const encryptedStore = "encrypted-history";
 
-
-let connection : Promise <IDBDatabase> | undefined;
+let connection: Promise<IDBDatabase> | undefined;
 // Ouvrir la base de données
-export function openDB(): Promise<IDBDatabase>{
+export function openDB(): Promise<IDBDatabase> {
+  if (connection) {
+    return connection;
+  }
+  connection = new Promise<IDBDatabase>(function (resolve, reject) {
+    let blocked = false;
 
-    if(connection){
-        return connection
-    }
-    connection = new Promise<IDBDatabase>(function(resolve, reject) {
-        let blocked = false;
+    const request = indexedDB.open(databaseName, 2);
 
-        const request = indexedDB.open(databaseName, 2);
+    // Création ou changement de version de la BDD
+    request.onupgradeneeded = function () {
+      const db = request.result;
 
-        // Création ou changement de version de la BDD
-        request.onupgradeneeded = function() {
-            const db = request.result;
+      if (!db.objectStoreNames.contains(oldStore)) {
+        db.createObjectStore(oldStore, { keyPath: "id" });
+      }
 
-            if (!db.objectStoreNames.contains(oldStore)) {
-                db.createObjectStore(oldStore, { keyPath: "id" });
-            }
+      if (!db.objectStoreNames.contains(encryptedStore)) {
+        db.createObjectStore(encryptedStore, { keyPath: "id" });
+      }
+    };
 
-            if (!db.objectStoreNames.contains(encryptedStore)) {
-                db.createObjectStore(encryptedStore, { keyPath: "id" });
-            }
-        };
+    // Ouverture réussie
+    request.onsuccess = function () {
+      const db = request.result;
+      if (blocked) {
+        db.close();
+        return;
+      }
+      db.onversionchange = function () {
+        db.close();
+        connection = undefined;
+      };
+      resolve(db);
+    };
 
-        // Ouverture réussie
-        request.onsuccess = function() {
-            const db = request.result;
-            if (blocked) {
-                db.close();
-                return;
-            }
-            db.onversionchange = function() {
-                db.close();
-                connection = undefined;
-            };
-            resolve(db);
-        };
+    request.onblocked = function () {
+      blocked = true;
+      reject(new Error("Ferme les autres onglets BADDIES puis réessaie."));
+    };
 
-        request.onblocked = function() {
-            blocked = true
-            reject(new Error("Ferme les autres onglets BADDIES puis réessaie."));
-        };
-
-        // Échec de l'ouverture
-        request.onerror = function() {
-            reject(request.error);
-        };
-    }).catch(function(error) {
+    // Échec de l'ouverture
+    request.onerror = function () {
+      reject(request.error);
+    };
+  }).catch(function (error) {
     connection = undefined;
     throw error;
-    });
+  });
 
-    return connection
+  return connection;
 }
-
 
 async function createTransaction<Type>(
-    storeName : string,
-    mode: IDBTransactionMode,
-    action: (store: IDBObjectStore) => IDBRequest<Type>
+  storeName: string,
+  mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => IDBRequest<Type>,
 ) {
-    const db = await openDB();
+  const db = await openDB();
 
-    const transaction = db.transaction(storeName, mode);
+  const transaction = db.transaction(storeName, mode);
 
-    const store = transaction.objectStore(storeName);
+  const store = transaction.objectStore(storeName);
 
-    const request = action(store);
+  const request = action(store);
 
-    return new Promise<Type>(function(resolve, reject) {
+  return new Promise<Type>(function (resolve, reject) {
+    transaction.oncomplete = function () {
+      resolve(request.result);
+    };
 
-        transaction.oncomplete = function() {
-            resolve(request.result);
-        };
+    transaction.onerror = function () {
+      reject(transaction.error);
+    };
 
-        transaction.onerror = function() {
-            reject(transaction.error);
-        };
-
-        transaction.onabort = function() {
-            reject(transaction.error);
-        };
-
-    });
+    transaction.onabort = function () {
+      reject(transaction.error);
+    };
+  });
 }
 
-export async function readHistory(): Promise<EncryptedHistory | undefined>{
-
-    // const { transaction, store } = await createTransaction("readonly");
-    // const request = store.get("history")
-    return await createTransaction<EncryptedHistory | undefined>(
-        encryptedStore,
-        "readonly", 
-        function(store) {
-        return store.get("history");
-});
-};
-
+export async function readHistory(): Promise<EncryptedHistory | undefined> {
+  // const { transaction, store } = await createTransaction("readonly");
+  // const request = store.get("history")
+  return await createTransaction<EncryptedHistory | undefined>(
+    encryptedStore,
+    "readonly",
+    function (store) {
+      return store.get("history");
+    },
+  );
+}
 
 export async function saveHistory(
-    data: EncryptedHistory,
-    expectedVersion: string | undefined,
-    legacyHistory?: LegacyHistory
+  data: EncryptedHistory,
+  expectedVersion: string | undefined,
+  legacyHistory?: LegacyHistory,
 ): Promise<void> {
+  const db = await openDB();
 
-    const db = await openDB();
+  return new Promise<void>(function (resolve, reject) {
+    const transaction = db.transaction([encryptedStore, oldStore], "readwrite");
 
-    return new Promise<void>(function(resolve, reject) {
+    const encryptedObjectStore = transaction.objectStore(encryptedStore);
+    const oldObjectStore = transaction.objectStore(oldStore);
 
-        const transaction = db.transaction(
-            [encryptedStore, oldStore],
-            "readwrite"
-        );
+    const currentRequest = encryptedObjectStore.get("history");
+    const oldRequest = oldObjectStore.getAll();
 
-        const encryptedObjectStore = transaction.objectStore(encryptedStore);
-        const oldObjectStore = transaction.objectStore(oldStore);
+    let completedRequests = 0;
 
-        const currentRequest = encryptedObjectStore.get("history");
-        const oldRequest = oldObjectStore.getAll();
+    function writeHistory() {
+      completedRequests++;
 
-        let completedRequests = 0;
+      if (completedRequests !== 2) {
+        return;
+      }
 
-        function writeHistory() {
+      const currentHistory = currentRequest.result;
 
-            completedRequests++;
+      // Vérifier la version
+      if (currentHistory?.revision !== expectedVersion) {
+        transaction.abort();
+        return;
+      }
 
-            if (completedRequests !== 2) {
-                return;
-            }
-
-            const currentHistory = currentRequest.result;
-
-            // Vérifier la version
-            if (currentHistory?.revision !== expectedVersion) {
-                transaction.abort();
-                return;
-            }
-
-            // Vérifier les anciennes données
-            if (legacyHistory) {
-
-                if (
-                    JSON.stringify(oldRequest.result) !==
-                    JSON.stringify(legacyHistory.indexedDbData) ||
-
-                    localStorage.getItem("historique") !==
-                    legacyHistory.localStorageData
-                ) {
-                    transaction.abort();
-                    return;
-                }
-            }
-
-            // Enregistrer les données chiffrées
-            encryptedObjectStore.put(
-                convertEncryptedHistory(data)
-            );
-
-            // Supprimer les anciennes données IndexedDB
-            if (legacyHistory) {
-                oldObjectStore.clear();
-            }
+      // Vérifier les anciennes données
+      if (legacyHistory) {
+        if (
+          JSON.stringify(oldRequest.result) !==
+            JSON.stringify(legacyHistory.indexedDbData) ||
+          localStorage.getItem("historique") !== legacyHistory.localStorageData
+        ) {
+          transaction.abort();
+          return;
         }
+      }
 
-        currentRequest.onsuccess = writeHistory;
-        oldRequest.onsuccess = writeHistory;
+      // Enregistrer les données chiffrées
+      encryptedObjectStore.put(convertEncryptedHistory(data));
 
-        transaction.oncomplete = function() {
+      // Supprimer les anciennes données IndexedDB
+      if (legacyHistory) {
+        oldObjectStore.clear();
+      }
+    }
 
-            if (legacyHistory &&
-                localStorage.getItem("historique") ===
-                legacyHistory.localStorageData) {
+    currentRequest.onsuccess = writeHistory;
+    oldRequest.onsuccess = writeHistory;
 
-                localStorage.removeItem("historique");
-            }
+    transaction.oncomplete = function () {
+      if (
+        legacyHistory &&
+        localStorage.getItem("historique") === legacyHistory.localStorageData
+      ) {
+        localStorage.removeItem("historique");
+      }
 
-            resolve();
-        };
+      resolve();
+    };
 
-        transaction.onerror = function() {
-            reject(transaction.error);
-        };
+    transaction.onerror = function () {
+      reject(transaction.error);
+    };
 
-        transaction.onabort = function() {
-            reject(transaction.error ?? new Error(
-                "L'historique a changé ou l'enregistrement a été interrompu."
-            ));
-        };
-    });
+    transaction.onabort = function () {
+      reject(
+        transaction.error ??
+          new Error(
+            "L'historique a changé ou l'enregistrement a été interrompu.",
+          ),
+      );
+    };
+  });
 }
 
-export async function deleteHistory (): Promise<void>{
-  
-    await  createTransaction(
-        encryptedStore,
-        "readwrite",
-        function(store) {
+export async function deleteHistory(): Promise<void> {
+  await createTransaction(encryptedStore, "readwrite", function (store) {
     return store.delete("history");
-
-})
+  });
 }
 
-export async function readOldHistory (): Promise<unknown[]>{
-
-       return await createTransaction<unknown[]>(
-        oldStore,
-        "readonly", 
-        function(store) {
-        return store.getAll();
-
-
-})}
+export async function readOldHistory(): Promise<unknown[]> {
+  return await createTransaction<unknown[]>(
+    oldStore,
+    "readonly",
+    function (store) {
+      return store.getAll();
+    },
+  );
+}
 
 export function convertStoredHistory(
-    storedHistory: StoredHistory
+  storedHistory: StoredHistory,
 ): EncryptedHistory {
-
-    return {
-        id: storedHistory.id,
-        dataVersion: storedHistory.revision,
-        encryptedHistory: storedHistory.payload,
-        encryptedFormat: storedHistory.format,
-        protectedKey: storedHistory.keys
-    };
+  return {
+    id: storedHistory.id,
+    dataVersion: storedHistory.revision,
+    encryptedHistory: storedHistory.payload,
+    encryptedFormat: storedHistory.format,
+    protectedKey: storedHistory.keys,
+  };
 }
 
 function convertEncryptedHistory(
-    encryptedHistory: EncryptedHistory
+  encryptedHistory: EncryptedHistory,
 ): StoredHistory {
-    return {
-        id: encryptedHistory.id,
-        revision:encryptedHistory.dataVersion,
-        payload:encryptedHistory.encryptedHistory,
-        format: encryptedHistory. encryptedFormat,
-        keys: encryptedHistory.protectedKey
-    };
-    // À compléter
-
+  return {
+    id: encryptedHistory.id,
+    revision: encryptedHistory.dataVersion,
+    payload: encryptedHistory.encryptedHistory,
+    format: encryptedHistory.encryptedFormat,
+    keys: encryptedHistory.protectedKey,
+  };
+  // À compléter
 }
