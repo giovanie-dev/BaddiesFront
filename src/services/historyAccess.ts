@@ -1,9 +1,11 @@
 // Relie le service IndexedDB au formulaire React, sans dépendance à React ici.
 export type HistoryAccessRequest = { mode: "create" | "unlock" | "recovery" };
+
 let request: HistoryAccessRequest | null = null;
 let pending: Promise<void> | null = null;
 let resolvePending: (() => void) | undefined;
 let rejectPending: ((error: Error) => void) | undefined;
+
 const listeners = new Set<() => void>();
 
 export function subscribeHistoryAccess(listener: () => void) {

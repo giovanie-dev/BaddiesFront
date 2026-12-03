@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { getHistoryVaultStatus, hasHistoryRecovery, HISTORY_VAULT_CHANGED, type HistoryVaultStatus } from "../services/indexedDbService";
+import { getHistoryVaultStatus, hasHistoryRecovery, HISTORY_VAULT_CHANGED,
+   type HistoryVaultStatus } from "../services/indexedDbService";
 
+  // fait appel à indexDBservice, fonction d'utilisation de coffre-fort de l'historique
 export function useHistoryVault() {
   const [status, setStatus] = useState<HistoryVaultStatus | "loading">("loading");
   const [recoveryAvailable, setRecoveryAvailable] = useState(false);
@@ -17,7 +19,10 @@ export function useHistoryVault() {
         const next = await getHistoryVaultStatus();
         const hasRecovery = await hasHistoryRecovery();
         
-        if (active && current === sequence) { setStatus(next); setRecoveryAvailable(hasRecovery); setError(""); setRevision(value => value + 1); }
+        if (active && current === sequence) { 
+          setStatus(next); 
+          setRecoveryAvailable(hasRecovery); 
+          setError(""); setRevision(value => value + 1); }
 
       } catch (failure) {
         if (active && current === sequence){

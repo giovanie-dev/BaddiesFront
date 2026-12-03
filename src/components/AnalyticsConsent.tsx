@@ -9,7 +9,9 @@ const ANALYTICS_KEY = "baddies-analytics-consent";
 
 export default function AnalyticsConsent() {
   const age = localStorage.getItem("baddies-age");
+
   const canEvaluate = age === "+15ans";
+  
   const [visible, setVisible] = useState(() =>
     localStorage.getItem(ANALYTICS_KEY) === null
   );
