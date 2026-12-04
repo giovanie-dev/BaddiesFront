@@ -1,5 +1,9 @@
 import { useEffect } from "react";
-import { HISTORY_VAULT_CHANGED, isHistoryUnlocked, lockHistory } from "../services/indexedDbService";
+import {
+  HISTORY_VAULT_CHANGED,
+  isHistoryUnlocked,
+  lockHistory,
+} from "../services/indexedDbService";
 
 export default function HistoryVaultLifecycle() {
   useEffect(() => {
@@ -9,7 +13,8 @@ export default function HistoryVaultLifecycle() {
       if (isHistoryUnlocked()) timer = setTimeout(lockHistory, 10 * 60 * 1000);
     };
     const storageChanged = (event: StorageEvent) => {
-      if (event.key === "user" || event.key === "token" || event.key === null) lockHistory();
+      if (event.key === "user" || event.key === "token" || event.key === null)
+        lockHistory();
     };
     window.addEventListener(HISTORY_VAULT_CHANGED, activity);
     window.addEventListener("pointerdown", activity, { passive: true });
