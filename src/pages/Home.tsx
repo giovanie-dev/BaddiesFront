@@ -3,7 +3,6 @@ import { useHistoryVault } from "../hooks/useHistoryVault";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-
 import Navbar from "../components/Navbar";
 import Collapse from "../components/Collapse";
 import { getEvaluations } from "../services/indexedDbService";
@@ -15,19 +14,15 @@ import { useEvaluation } from "../evaluation/useEvaluation";
 import { DataPrivacy } from "../components/Dataprivacy";
 import { ArrowRight } from "lucide-react";
 
-
-
 export default function Home() {
   const { resetEvaluation } = useEvaluation();
   const vault = useHistoryVault();
   const [evaluations, setEvaluations] = useState<HistoryEvaluation[]>([]);
   const [loading, setLoading] = useState(true);
   const [historyError, setHistoryError] = useState(false);
-  const [showPrivacy, setShowPrivacy] = useState(false)
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
-  const navigate = useNavigate()
-
-
+  const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
@@ -55,7 +50,8 @@ export default function Home() {
       }
     };
 
-    if (vault.status === "unlocked" || vault.status === "empty") void loadHistory();
+    if (vault.status === "unlocked" || vault.status === "empty")
+      void loadHistory();
 
     return () => {
       active = false;
@@ -67,8 +63,6 @@ export default function Home() {
 
   const hasHistory = evaluations.length > 0;
 
-
-
   return (
     <>
       <Navbar />
@@ -79,9 +73,7 @@ export default function Home() {
             resetEvaluation();
             navigate("/analyse");
           }}
-          onRefuse={() =>
-            setShowPrivacy(false)
-          }
+          onRefuse={() => setShowPrivacy(false)}
         />
       )}
 
@@ -89,10 +81,9 @@ export default function Home() {
         <Collapse />
 
         <section className="home-intro" aria-labelledby="home-title">
-
           <h1 id="home-title">
-            Votre assistant de premiers gestes pour les
-            douleurs menstruelles, utilisable même hors ligne.
+            Votre assistant de premiers gestes pour les douleurs menstruelles,
+            utilisable même hors ligne.
           </h1>
 
           <p className="home-description">
@@ -125,67 +116,73 @@ export default function Home() {
         </section>
 
         {canEvaluate && (
-
-          <HistoryVaultGate>
-          <section className="historyHome" aria-labelledby="history-title">
-            <div className="historyHome-header">
-              <h2 id="history-title">Mes évaluations</h2>
-              <p>Retrouve tes évaluations enregistrées sur cet appareil. Elles ne sont pas synchronisées avec ton compte.</p>
-            </div>
-
-            {loading ? (
-              <p role="status">
-                Chargement des évaluations...
-              </p>
-            ) : historyError ? (
-              <p role="alert">
-                Impossible de charger tes évaluations pour le moment.
-              </p>
-            ) : hasHistory ? (
-              <>
-                <div className="historyHome-summary">
-                  <span className="historyHome-count">
-                    {evaluations.length}
-                  </span>
-
-                  <div>
-                    <strong>
-                      {evaluations.length > 1
-                        ? "Évaluations enregistrées"
-                        : "Évaluation enregistrée"}
-                    </strong>
-
-                    <p>
-                      Consulte tes précédentes évaluations
-                      et les gestes associés.
-                    </p>
-                  </div>
-                </div>
-
-                <Link to="/Suivi?tab=suivi" className="historyLink">
-                  Voir mon évaluation
-                  <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
-                </Link>
-              </>
-            ) : (
-              <div className="historyHome-empty">
+          <HistoryVaultGate alwaysOpen>
+            <section className="historyHome" aria-labelledby="history-title">
+              <div className="historyHome-header">
+                <h2 id="history-title">Mes évaluations</h2>
                 <p>
-                  Aucune évaluation enregistrée pour le moment.
+                  Retrouve tes évaluations enregistrées sur cet appareil. Elles
+                  ne sont pas synchronisées avec ton compte.
                 </p>
-
-                <Link to="/Analyse" onClick={resetEvaluation} className="historyLink">
-                  Faire ma première évaluation
-                  <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
-                </Link>
-
               </div>
 
-            )}
-          </section>
-          </HistoryVaultGate>
-        )
+              {loading ? (
+                <p role="status">Chargement des évaluations...</p>
+              ) : historyError ? (
+                <p role="alert">
+                  Impossible de charger tes évaluations pour le moment.
+                </p>
+              ) : hasHistory ? (
+                <>
+                  <div className="historyHome-summary">
+                    <span className="historyHome-count">
+                      {evaluations.length}
+                    </span>
 
-        }
+                    <div>
+                      <strong>
+                        {evaluations.length > 1
+                          ? "Évaluations enregistrées"
+                          : "Évaluation enregistrée"}
+                      </strong>
+
+                      <p>
+                        Consulte tes précédentes évaluations et les gestes
+                        associés.
+                      </p>
+                    </div>
+                  </div>
+
+                  <Link to="/Suivi?tab=suivi" className="historyLink">
+                    Voir mon évaluation
+                    <ArrowRight
+                      size={20}
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </>
+              ) : (
+                <div className="historyHome-empty">
+                  <p>Aucune évaluation enregistrée pour le moment.</p>
+
+                  <Link
+                    to="/Analyse"
+                    onClick={resetEvaluation}
+                    className="historyLink"
+                  >
+                    Faire ma première évaluation
+                    <ArrowRight
+                      size={20}
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
+              )}
+            </section>
+          </HistoryVaultGate>
+        )}
       </main>
     </>
   );

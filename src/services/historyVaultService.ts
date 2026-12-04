@@ -1,4 +1,3 @@
-
 import { readHistory, readOldHistory, saveHistory } from "./database";
 import { getLegacyHistory } from "./historyMigration";
 import { validateHistory } from "./historyValidation";
@@ -6,21 +5,19 @@ import { encryptData, decryptData } from "./cryptoService";
 import { askHistoryAccess, finishHistoryAccess } from "./historyAccess";
 
 import type {
-    HistorySession,
-    HistoryVaultStatus,
-    HistoryEvaluation,
-    EncryptedHistory,
-    EncryptedKeys,
-    LegacyHistory,
-    PreparedHistoryRecovery
+  HistorySession,
+  HistoryVaultStatus,
+  HistoryEvaluation,
+  EncryptedHistory,
+  EncryptedKeys,
+  LegacyHistory,
+  PreparedHistoryRecovery,
 } from "./historyTypes";
-
 
 // ÉVÉNEMENTS
 
 export const HISTORY_VAULT_CHANGED = "baddies:history-vault-changed";
 export const HISTORY_VAULT_LOCKED = "baddies:history-vault-locked";
-
 
 // VARIABLES
 
@@ -29,540 +26,431 @@ let generation = 0;
 
 let operations: Promise<unknown> = Promise.resolve();
 
-
 // GESTION DES OPÉRATIONS
 
-export function exclusive<Type>(
-    operation: () => Promise<Type>
-): Promise<Type> {
+export function exclusive<Type>(operation: () => Promise<Type>): Promise<Type> {
+  const next = operations.then(operation, operation);
 
-    const next = operations.then(operation, operation);
+  operations = next.catch(function () {
+    return undefined;
+  });
 
-    operations = next.catch(function() {
-        return undefined;
-    });
-
-    return next;
+  return next;
 }
-
 
 // COMMUNICATION AVEC REACT
 
 export function notifyHistoryChanged(): void {
-
-    window.dispatchEvent(
-        new Event(HISTORY_VAULT_CHANGED)
-    );
+  window.dispatchEvent(new Event(HISTORY_VAULT_CHANGED));
 }
-
 
 // COMMUNICATION ENTRE LES ONGLETS
 
-const channel = typeof BroadcastChannel !== "undefined"
+const channel =
+  typeof BroadcastChannel !== "undefined"
     ? new BroadcastChannel("baddies-history-vault")
     : null;
 
 if (channel) {
-    channel.onmessage = function() {
-        lockHistory();
-    };
+  channel.onmessage = function () {
+    lockHistory();
+  };
 }
-
 
 // RÉCUPÉRER LE PROPRIÉTAIRE ACTUEL
 
 export function getCurrentOwner(): string | null {
+  if (!localStorage.getItem("token")) {
+    return null;
+  }
 
-    if (!localStorage.getItem("token")) {
-        return null;
+  try {
+    const user = JSON.parse(localStorage.getItem("user") ?? "null");
+
+    if (user?.id != null) {
+      return String(user.id);
     }
 
-    try {
-        const user = JSON.parse(
-            localStorage.getItem("user") ?? "null"
-        );
-
-        if (user?.id != null) {
-            return String(user.id);
-        }
-
-        return null;
-
-    } catch {
-        return null;
-    }
+    return null;
+  } catch {
+    return null;
+  }
 }
-
 
 // VERROUILLER L'HISTORIQUE
 
 export function lockHistory(): void {
+  session = null;
+  generation++;
 
-    session = null;
-    generation++;
+  finishHistoryAccess(true);
 
-    finishHistoryAccess(true);
+  notifyHistoryChanged();
 
-    notifyHistoryChanged();
-
-    window.dispatchEvent(
-        new Event(HISTORY_VAULT_LOCKED)
-    );
+  window.dispatchEvent(new Event(HISTORY_VAULT_LOCKED));
 }
-
 
 // RÉCUPÉRER LA GÉNÉRATION
 
 export function getGeneration(): number {
-    return generation;
+  return generation;
 }
-
 
 // VÉRIFIER LE DÉVERROUILLAGE
 
 export function isHistoryUnlocked(): boolean {
+  if (session === null) {
+    return false;
+  }
 
-    if (session === null) {
-        return false;
-    }
-
-    return session.ownerId === getCurrentOwner();
+  return session.ownerId === getCurrentOwner();
 }
-
 
 // ERREUR PERSONNALISÉE
 
 export class HistoryLockedError extends Error {
-
-    constructor() {
-        super("Déverrouille ton historique avec ton mot de passe local.");
-    }
+  constructor() {
+    super("Déverrouille ton historique avec ton mot de passe local.");
+  }
 }
-
 
 // VÉRIFIER LA SESSION
 
 export function checkSession(): HistorySession {
+  if (session && session.ownerId !== getCurrentOwner()) {
+    lockHistory();
+  }
 
-    if (session && session.ownerId !== getCurrentOwner()) {
-        lockHistory();
-    }
+  if (session === null) {
+    throw new HistoryLockedError();
+  }
 
-    if (session === null) {
-        throw new HistoryLockedError();
-    }
-
-    return session;
+  return session;
 }
-
 
 // VÉRIFIER QU'UNE OPÉRATION EST TOUJOURS AUTORISÉE
 
 export function checkOperation(
-    expectedGeneration: number,
-    ownerId: string | null
+  expectedGeneration: number,
+  ownerId: string | null,
 ): void {
-
-    if (expectedGeneration !== generation ||
-        ownerId !== getCurrentOwner()) {
-
-        throw new HistoryLockedError();
-    }
+  if (expectedGeneration !== generation || ownerId !== getCurrentOwner()) {
+    throw new HistoryLockedError();
+  }
 }
-
 
 // RÉCUPÉRER LE STATUT DE L'HISTORIQUE
 
 export async function getHistoryVaultStatus(): Promise<HistoryVaultStatus> {
+  if (session && session.ownerId !== getCurrentOwner()) {
+    lockHistory();
+  }
 
-    if (session && session.ownerId !== getCurrentOwner()) {
-        lockHistory();
-    }
+  if (session) {
+    return "unlocked";
+  }
 
-    if (session) {
-        return "unlocked";
-    }
+  const history = await readHistory();
 
-    const history = await readHistory();
+  if (history) {
+    return "locked";
+  }
 
-    if (history) {
-        return "locked";
-    }
+  const oldHistory = await readOldHistory();
 
-    const oldHistory = await readOldHistory();
+  if (oldHistory.length > 0 || localStorage.getItem("historique")) {
+    return "legacy";
+  }
 
-    if (oldHistory.length > 0 ||
-        localStorage.getItem("historique")) {
-
-        return "legacy";
-    }
-
-    return "empty";
+  return "empty";
 }
-
 
 // GÉNÉRER UNE CLÉ SECRÈTE
 
 export function generateSecret(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
 
-    const bytes = crypto.getRandomValues(
-        new Uint8Array(32)
-    );
-
-    return btoa(String.fromCharCode(...bytes));
+  return btoa(String.fromCharCode(...bytes));
 }
-
 
 // GÉNÉRER UN CODE DE RÉCUPÉRATION
 
 export function generateRecoveryCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
 
-    const bytes = crypto.getRandomValues(
-        new Uint8Array(32)
-    );
+  let code = "";
 
-    let code = "";
+  for (const byte of bytes) {
+    code += byte.toString(16).padStart(2, "0");
+  }
 
-    for (const byte of bytes) {
-        code += byte.toString(16).padStart(2, "0");
-    }
+  const groups = code.toUpperCase().match(/.{8}/g);
 
-    const groups = code.toUpperCase().match(/.{8}/g);
+  if (!groups) {
+    throw new Error("Impossible de générer le code.");
+  }
 
-    if (!groups) {
-        throw new Error("Impossible de générer le code.");
-    }
-
-    return groups.join("-");
+  return groups.join("-");
 }
-
 
 // NORMALISER LE CODE DE RÉCUPÉRATION
 
 export function normalizeRecoveryCode(code: string): string {
+  const normalizedCode = code.replace(/[\s-]/g, "").toUpperCase();
 
-    const normalizedCode = code
-        .replace(/[\s-]/g, "")
-        .toUpperCase();
+  if (!/^[A-F0-9]{64}$/.test(normalizedCode)) {
+    throw new Error("Le code de récupération est invalide.");
+  }
 
-    if (!/^[A-F0-9]{64}$/.test(normalizedCode)) {
-        throw new Error("Le code de récupération est invalide.");
-    }
-
-    return normalizedCode;
+  return normalizedCode;
 }
-
 
 // VÉRIFIER LA CLÉ SECRÈTE
 
 export function validateSecret(value: unknown): string {
+  if (typeof value !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(value)) {
+    throw new Error("La clé de l'historique est invalide.");
+  }
 
-    if (typeof value !== "string" ||
-        !/^[A-Za-z0-9+/]{43}=$/.test(value)) {
-
-        throw new Error("La clé de l'historique est invalide.");
-    }
-
-    return value;
+  return value;
 }
-
 
 // RÉCUPÉRER LES CLÉS PROTÉGÉES
 
 export function getProtectedKeys(
-    history: EncryptedHistory
+  history: EncryptedHistory,
 ): EncryptedKeys | undefined {
+  if (history.encryptedFormat === undefined || history.encryptedFormat === 1) {
+    return undefined;
+  }
 
-    if (history.encryptedFormat === undefined ||
-        history.encryptedFormat === 1) {
+  if (
+    history.encryptedFormat !== 2 ||
+    !history.protectedKey?.password ||
+    !history.protectedKey?.recovery
+  ) {
+    throw new Error("La protection de l'historique est invalide.");
+  }
 
-        return undefined;
-    }
-
-    if (history.encryptedFormat !== 2 ||
-        !history.protectedKey?.password ||
-        !history.protectedKey?.recovery) {
-
-        throw new Error("La protection de l'historique est invalide.");
-    }
-
-    return history.protectedKey;
+  return history.protectedKey;
 }
-
 
 // VÉRIFIER L'EXISTENCE D'UN CODE DE RÉCUPÉRATION
 
 export async function hasHistoryRecovery(): Promise<boolean> {
+  const history = await readHistory();
 
-    const history = await readHistory();
+  if (!history) {
+    return false;
+  }
 
-    if (!history) {
-        return false;
-    }
-
-    return getProtectedKeys(history) !== undefined;
+  return getProtectedKeys(history) !== undefined;
 }
-
 
 // ENREGISTRER LE COFFRE
 
 export async function commitHistory(
-    history: EncryptedHistory,
-    expectedVersion: string | undefined,
-    legacyHistory?: LegacyHistory
+  history: EncryptedHistory,
+  expectedVersion: string | undefined,
+  legacyHistory?: LegacyHistory,
 ): Promise<void> {
+  await saveHistory(history, expectedVersion, legacyHistory);
 
-    await saveHistory(
-        history,
-        expectedVersion,
-        legacyHistory
-    );
-
-    channel?.postMessage("changed");
+  channel?.postMessage("changed");
 }
-
 
 // INITIALISER LA SESSION
 
 export function startHistorySession(
-    secret: string,
-    ownerId: string | null,
-    dataVersion: string,
-    records: HistoryEvaluation[]
+  secret: string,
+  ownerId: string | null,
+  dataVersion: string,
+  records: HistoryEvaluation[],
 ): void {
+  session = {
+    secret,
+    ownerId,
+    dataVersion,
+    records,
+  };
 
-    session = {
-        secret,
-        ownerId,
-        dataVersion,
-        records
-    };
-
-    notifyHistoryChanged();
+  notifyHistoryChanged();
 }
-
 
 // PRÉPARER L'ACTIVATION DU COFFRE
 
 export function prepareActivation(
-    code: string,
-    secret: string,
-    records: HistoryEvaluation[],
-    history: EncryptedHistory,
-    expectedVersion: string | undefined,
-    legacyHistory: LegacyHistory | undefined,
-    expectedGeneration: number,
-    ownerId: string | null
+  code: string,
+  secret: string,
+  records: HistoryEvaluation[],
+  history: EncryptedHistory,
+  expectedVersion: string | undefined,
+  legacyHistory: LegacyHistory | undefined,
+  expectedGeneration: number,
+  ownerId: string | null,
 ): PreparedHistoryRecovery {
+  let activated = false;
 
-    let activated = false;
+  return {
+    code,
 
-    return {
-        code,
-
-        activate: function() {
-
-            return exclusive(async function() {
-
-                if (activated) {
-                    throw new Error("Ce code a déjà été activé.");
-                }
-
-                checkOperation(expectedGeneration, ownerId);
-
-                await commitHistory(
-                    history,
-                    expectedVersion,
-                    legacyHistory
-                );
-
-                checkOperation(expectedGeneration, ownerId);
-
-                activated = true;
-
-                startHistorySession(
-                    secret,
-                    ownerId,
-                    history.dataVersion,
-                    records
-                );
-            });
+    activate: function () {
+      return exclusive(async function () {
+        if (activated) {
+          throw new Error("Ce code a déjà été activé.");
         }
-    };
-}
 
+        checkOperation(expectedGeneration, ownerId);
+
+        await commitHistory(history, expectedVersion, legacyHistory);
+
+        checkOperation(expectedGeneration, ownerId);
+
+        activated = true;
+
+        startHistorySession(secret, ownerId, history.dataVersion, records);
+      });
+    },
+  };
+}
 
 // CRÉER L'HISTORIQUE CHIFFRÉ
 
 export function createHistoryVault(
-    password: string
+  password: string,
 ): Promise<PreparedHistoryRecovery> {
+  const expectedGeneration = generation;
+  const ownerId = getCurrentOwner();
 
-    const expectedGeneration = generation;
-    const ownerId = getCurrentOwner();
+  return exclusive(async function () {
+    checkOperation(expectedGeneration, ownerId);
 
-    return exclusive(async function() {
+    if (await readHistory()) {
+      throw new Error("Une protection existe déjà.");
+    }
 
-        checkOperation(expectedGeneration, ownerId);
+    const legacyHistory = await getLegacyHistory();
 
-        if (await readHistory()) {
-            throw new Error("Une protection existe déjà.");
-        }
+    const secret = generateSecret();
+    const code = generateRecoveryCode();
 
-        const legacyHistory = await getLegacyHistory();
+    const passwordAccess = await encryptData(secret, password);
 
-        const secret = generateSecret();
-        const code = generateRecoveryCode();
+    const recoveryAccess = await encryptData(
+      secret,
+      normalizeRecoveryCode(code),
+    );
 
-        const passwordAccess = await encryptData(
-            secret,
-            password
-        );
+    const encryptedHistory = await encryptData(legacyHistory.records, secret);
 
-        const recoveryAccess = await encryptData(
-            secret,
-            normalizeRecoveryCode(code)
-        );
+    validateHistory(await decryptData(encryptedHistory, secret));
 
-        const encryptedHistory = await encryptData(
-            legacyHistory.records,
-            secret
-        );
+    checkOperation(expectedGeneration, ownerId);
 
-        validateHistory(
-            await decryptData(encryptedHistory, secret)
-        );
+    const history: EncryptedHistory = {
+      id: "history",
+      dataVersion: crypto.randomUUID(),
+      encryptedHistory,
+      encryptedFormat: 2,
+      protectedKey: {
+        password: passwordAccess,
+        recovery: recoveryAccess,
+      },
+    };
 
-        checkOperation(expectedGeneration, ownerId);
-
-        const history: EncryptedHistory = {
-            id: "history",
-            dataVersion: crypto.randomUUID(),
-            encryptedHistory,
-            encryptedFormat: 2,
-            protectedKey: {
-                password: passwordAccess,
-                recovery: recoveryAccess
-            }
-        };
-
-        return prepareActivation(
-            code,
-            secret,
-            legacyHistory.records,
-            history,
-            undefined,
-            legacyHistory,
-            expectedGeneration,
-            ownerId
-        );
-    });
+    return prepareActivation(
+      code,
+      secret,
+      legacyHistory.records,
+      history,
+      undefined,
+      legacyHistory,
+      expectedGeneration,
+      ownerId,
+    );
+  });
 }
-
 
 // DÉVERROUILLER L'HISTORIQUE
 
-export function unlockHistoryVault(
-    password: string
-): Promise<void> {
+export function unlockHistoryVault(password: string): Promise<void> {
+  const expectedGeneration = generation;
+  const ownerId = getCurrentOwner();
 
-    const expectedGeneration = generation;
-    const ownerId = getCurrentOwner();
+  return exclusive(async function () {
+    checkOperation(expectedGeneration, ownerId);
 
-    return exclusive(async function() {
+    let history = await readHistory();
 
-        checkOperation(expectedGeneration, ownerId);
+    if (!history) {
+      throw new Error("Aucun historique protégé.");
+    }
 
-        let history = await readHistory();
+    const keys = getProtectedKeys(history);
 
-        if (!history) {
-            throw new Error("Aucun historique protégé.");
-        }
+    let secret = password;
 
-        const keys = getProtectedKeys(history);
+    if (keys) {
+      secret = validateSecret(await decryptData(keys.password, password));
+    }
 
-        let secret = password;
+    const records = validateHistory(
+      await decryptData(history.encryptedHistory, secret),
+    );
 
-        if (keys) {
-            secret = validateSecret(
-                await decryptData(keys.password, password)
-            );
-        }
+    const legacyHistory = await getLegacyHistory();
 
-        const records = validateHistory(
-            await decryptData(
-                history.encryptedHistory,
-                secret
-            )
-        );
+    for (const record of legacyHistory.records) {
+      const duplicate = records.find(function (item) {
+        return item.id === record.id;
+      });
 
-        const legacyHistory = await getLegacyHistory();
+      if (!duplicate) {
+        records.push(record);
+      }
+    }
 
-        for (const record of legacyHistory.records) {
+    checkOperation(expectedGeneration, ownerId);
 
-            const duplicate = records.find(function(item) {
-                return item.id === record.id;
-            });
+    if (
+      legacyHistory.indexedDbData.length > 0 ||
+      legacyHistory.localStorageData
+    ) {
+      const expectedVersion = history.dataVersion;
 
-            if (!duplicate) {
-                records.push(record);
-            }
-        }
+      const encryptedHistory = await encryptData(records, secret);
 
-        checkOperation(expectedGeneration, ownerId);
+      checkOperation(expectedGeneration, ownerId);
 
-        if (legacyHistory.indexedDbData.length > 0 ||
-            legacyHistory.localStorageData) {
+      history = {
+        ...history,
+        dataVersion: crypto.randomUUID(),
+        encryptedHistory,
+      };
 
-            const expectedVersion = history.dataVersion;
+      await commitHistory(history, expectedVersion, legacyHistory);
+    }
 
-            const encryptedHistory = await encryptData(
-                records,
-                secret
-            );
+    checkOperation(expectedGeneration, ownerId);
 
-            checkOperation(expectedGeneration, ownerId);
-
-            history = {
-                ...history,
-                dataVersion: crypto.randomUUID(),
-                encryptedHistory
-            };
-
-            await commitHistory(
-                history,
-                expectedVersion,
-                legacyHistory
-            );
-        }
-
-        checkOperation(expectedGeneration, ownerId);
-
-        startHistorySession(
-            secret,
-            ownerId,
-            history.dataVersion,
-            records
-        );
-    });
+    startHistorySession(secret, ownerId, history.dataVersion, records);
+  });
 }
-
 
 // DEMANDER L'ACCÈS SI L'HISTORIQUE EST VERROUILLÉ
 
 export async function ensureHistoryUnlocked(): Promise<void> {
+  if (isHistoryUnlocked()) {
+    return;
+  }
 
-    if (isHistoryUnlocked()) {
-        return;
-    }
+  const status = await getHistoryVaultStatus();
 
-    const status = await getHistoryVaultStatus();
+  if (status === "locked") {
+    await askHistoryAccess("unlock");
+  } else {
+    await askHistoryAccess("create");
+  }
 
-    if (status === "locked") {
-        await askHistoryAccess("unlock");
-    } else {
-        await askHistoryAccess("create");
-    }
-
-    checkSession();
+  checkSession();
 }

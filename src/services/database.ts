@@ -90,17 +90,20 @@ async function createTransaction<Type>(
 }
 
 export async function readHistory(): Promise<EncryptedHistory | undefined> {
-  // const { transaction, store } = await createTransaction("readonly");
-  // const request = store.get("history")
-  return await createTransaction<EncryptedHistory | undefined>(
+  const storedHistory = await createTransaction<StoredHistory | undefined>(
     encryptedStore,
     "readonly",
     function (store) {
       return store.get("history");
     },
   );
-}
 
+  if (!storedHistory) {
+    return undefined;
+  }
+
+  return convertStoredHistory(storedHistory);
+}
 export async function saveHistory(
   data: EncryptedHistory,
   expectedVersion: string | undefined,

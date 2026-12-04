@@ -1,20 +1,40 @@
-import { deleteAccountEvaluations, getHistoryVaultStatus, ensureHistoryUnlocked, lockHistory } from "../services/indexedDbService";
+import {
+  deleteAccountEvaluations,
+  getHistoryVaultStatus,
+  ensureHistoryUnlocked,
+  lockHistory,
+} from "../services/indexedDbService";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, UserRound, ChevronRight, Globe, HeartPulse, UserRoundCheck, Pencil, Plus, ShieldCheck, LogOut } from "lucide-react";
+import {
+  ArrowRight,
+  UserRound,
+  ChevronRight,
+  Globe,
+  HeartPulse,
+  UserRoundCheck,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  LogOut,
+} from "lucide-react";
 
 import Navbar from "../components/Navbar";
 import defaultProfile from "../assets/images/IM(.webp";
 
-import { hasAnalyticsConsent, saveAnalyticsConsent } from "../services/analytics";
+import {
+  hasAnalyticsConsent,
+  saveAnalyticsConsent,
+} from "../services/analytics";
 
-import { hasHealthConsent, withdrawHealthConsent } from "../services/healthConsent";
+import {
+  hasHealthConsent,
+  withdrawHealthConsent,
+} from "../services/healthConsent";
 import { apiService } from "../services/apiService";
-
 
 import "../styles/pages/setting.scss";
 import "../styles/components/delete.scss";
-
 
 type User = {
   id: number;
@@ -37,7 +57,6 @@ type DeleteProps = {
   onAccept: () => void;
   onRefuse: () => void;
 };
-
 
 function getStoredUser(): User | null {
   const token = localStorage.getItem("token");
@@ -76,7 +95,7 @@ function getStoredContact(): EmergencyContact {
 
       return {
         name: typeof parsed?.name === "string" ? parsed.name : "",
-        phone: typeof parsed?.phone === "string" ? parsed.phone : ""
+        phone: typeof parsed?.phone === "string" ? parsed.phone : "",
       };
     } catch {
       return { name: "", phone: "" };
@@ -86,19 +105,23 @@ function getStoredContact(): EmergencyContact {
   return { name: "", phone: "" };
 }
 
-
-
 function Delete({ onAccept, onRefuse }: DeleteProps) {
-
   return (
-    <div id="delete-overlay" onClick={event => { if (event.target === event.currentTarget) onRefuse(); }}>
-      <div className="delete-card" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+    <div
+      id="delete-overlay"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onRefuse();
+      }}
+    >
+      <div
+        className="delete-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-title"
+      >
         <h2 id="delete-title">Supprimer le contact ?</h2>
 
-        <p>
-          Voulez-vous vraiment supprimer votre contact  ?
-        </p>
-
+        <p>Voulez-vous vraiment supprimer votre contact ?</p>
 
         <div className="delete-actions">
           <button type="button" onClick={onRefuse}>
@@ -122,10 +145,8 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
   const [editingContact, setEditingContact] = useState(false);
   const [contactMessage, setContactMessage] = useState("");
   const [contactError, setContactError] = useState(false);
-  const [showDelete, setShowDelete] = useState(false)
-  const [analyticsEnabled, setAnalyticsEnabled] = useState(
-    hasAnalyticsConsent
-  );
+  const [showDelete, setShowDelete] = useState(false);
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(hasAnalyticsConsent);
 
   const hasContact = Boolean(contact.name.trim() && contact.phone.trim());
   const Container = embedded ? "div" : "main";
@@ -133,17 +154,13 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
   const age = localStorage.getItem("baddies-age");
   const canConnect = age === "+15ans";
 
-  const [hasConsent, setHasConsent] = useState(
-    hasHealthConsent
-  );
+  const [hasConsent, setHasConsent] = useState(hasHealthConsent);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountError, setDeleteAccountError] = useState("");
 
-  const handleDeleteAccount = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const handleDeleteAccount = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (deletingAccount) return;
 
@@ -152,18 +169,21 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
 
     try {
       // Déverrouiller avant de supprimer le compte afin de pouvoir effacer ses épisodes locaux.
-      if (await getHistoryVaultStatus() !== "empty") await ensureHistoryUnlocked();
+      if ((await getHistoryVaultStatus()) !== "empty")
+        await ensureHistoryUnlocked();
       await apiService.deleteAccount(deletePassword);
       try {
         await deleteAccountEvaluations();
       } catch {
-        window.alert("Compte supprimé. Le stockage local n’a pas pu être effacé : supprimez les données du site dans les réglages du navigateur sur cet appareil.");
+        window.alert(
+          "Compte supprimé. Le stockage local n’a pas pu être effacé : supprimez les données du site dans les réglages du navigateur sur cet appareil.",
+        );
       }
     } catch (error) {
       setDeleteAccountError(
         error instanceof Error
           ? error.message
-          : "Impossible de supprimer le compte."
+          : "Impossible de supprimer le compte.",
       );
       setDeletingAccount(false);
       return;
@@ -245,7 +265,10 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
         {!embedded && <h1>Paramètres</h1>}
 
         <section className="settings-profile" aria-label="Profil utilisateur">
-          <img src={user?.avatar_url || defaultProfile} alt="Photo de profil" className="settings-avatar"
+          <img
+            src={user?.avatar_url || defaultProfile}
+            alt="Photo de profil"
+            className="settings-avatar"
             onError={(event) => {
               if (event.currentTarget.getAttribute("src") !== defaultProfile) {
                 event.currentTarget.src = defaultProfile;
@@ -259,9 +282,7 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                 <h2 className="pseudo">{user.pseudo}</h2>
                 <p className="paraSetting">{user.email}</p>
 
-                <span className="setting-login">
-                  Statut : Connecté
-                </span>
+                <span className="setting-login">Statut : Connecté</span>
               </>
             ) : (
               <>
@@ -272,14 +293,10 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                     Se connecter
                     <ArrowRight size={16} aria-hidden="true" />
                   </Link>
-
                 )}
               </>
-
             )}
           </div>
-
-
         </section>
 
         <h2 className="settings-eyebrow">MON ESPACE</h2>
@@ -304,7 +321,11 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                 <small>Modifier mon profil</small>
               </span>
 
-              <ChevronRight className="settings-arrow" size={18} aria-hidden="true" />
+              <ChevronRight
+                className="settings-arrow"
+                size={18}
+                aria-hidden="true"
+              />
             </Link>
           </section>
         )}
@@ -324,10 +345,10 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
               </span>
             </label>
 
-            <select id="settings-country" value={country}
-              onChange={(event) =>
-                handleCountryChange(event.target.value)
-              }
+            <select
+              id="settings-country"
+              value={country}
+              onChange={(event) => handleCountryChange(event.target.value)}
               className="settings-select"
             >
               <option value="France">France</option>
@@ -363,7 +384,9 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
             )}
 
             {!editingContact ? (
-              <button type="button" className="settings-secondary-btn"
+              <button
+                type="button"
+                className="settings-secondary-btn"
                 onClick={() => {
                   setEditingContact(true);
                   setContactMessage("");
@@ -379,29 +402,50 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                 {hasContact ? "Modifier mon contact" : "Ajouter un contact"}
               </button>
             ) : (
-              <form className="settings-contact-form" onSubmit={handleSaveContact}>
+              <form
+                className="settings-contact-form"
+                onSubmit={handleSaveContact}
+              >
                 <label htmlFor="emergency-name">Nom du proche</label>
 
-                <input id="emergency-name" name="emergency-name" type="text" autoComplete="name" value={contact.name}
+                <input
+                  id="emergency-name"
+                  name="emergency-name"
+                  type="text"
+                  autoComplete="name"
+                  value={contact.name}
                   onChange={(event) =>
-                    setContact((prev) =>
-                      ({ ...prev, name: event.target.value }))
+                    setContact((prev) => ({
+                      ...prev,
+                      name: event.target.value,
+                    }))
                   }
-                  placeholder="Marie" required
+                  placeholder="Marie"
+                  required
                 />
 
                 <label htmlFor="emergency-phone">Numéro de téléphone</label>
 
-                <input id="emergency-phone" name="emergency-phone" type="tel" autoComplete="tel" value={contact.phone}
+                <input
+                  id="emergency-phone"
+                  name="emergency-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={contact.phone}
                   onChange={(event) =>
-                    setContact((prev) =>
-                      ({ ...prev, phone: event.target.value }))
+                    setContact((prev) => ({
+                      ...prev,
+                      phone: event.target.value,
+                    }))
                   }
-                  placeholder="+33 6 ..." required
+                  placeholder="+33 6 ..."
+                  required
                 />
 
                 <div className="settings-form-actions">
-                  <button type="button" className="settings-cancel-btn"
+                  <button
+                    type="button"
+                    className="settings-cancel-btn"
                     onClick={() => {
                       setContact(getStoredContact());
                       setEditingContact(false);
@@ -420,22 +464,19 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
             )}
 
             {hasContact && !editingContact && (
-              <button type="button" className="settings-delete-btn"
-                onClick={() =>
-                  setShowDelete(true)
-                }
+              <button
+                type="button"
+                className="settings-delete-btn"
+                onClick={() => setShowDelete(true)}
               >
                 Supprimer le contact
               </button>
             )}
 
             {contactMessage && (
-              <p className="settings-feedback"
-                role={
-                  contactError
-                    ? "alert"
-                    : "status"
-                }
+              <p
+                className="settings-feedback"
+                role={contactError ? "alert" : "status"}
               >
                 {contactMessage}
               </p>
@@ -447,20 +488,18 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
 
           <div className="settings-field">
             <label className="consent-option">
-              <input type="checkbox" checked={analyticsEnabled}
+              <input
+                type="checkbox"
+                checked={analyticsEnabled}
                 onChange={(e) => {
                   const enabled = e.target.checked;
-                  saveAnalyticsConsent(enabled
-                    ? "accepted"
-                    : "refused");
+                  saveAnalyticsConsent(enabled ? "accepted" : "refused");
                   setAnalyticsEnabled(enabled);
                 }}
               />
               <span>
                 <strong>Statistiques Google Analytics</strong>
-                <small>
-                  Autoriser ou refuser la mesure de fréquentation.
-                </small>
+                <small>Autoriser ou refuser la mesure de fréquentation.</small>
               </span>
             </label>
           </div>
@@ -468,26 +507,26 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
           {canConnect && (
             <div className="settings-field">
               <p>
-                Données de santé :
-                {hasConsent ? " Consentement actif" : " Non autorisé"}
+                Données de santé : {hasConsent ? "Autorisé" : "Non autorisé"}
               </p>
 
               <p>
-                Retirer cet accord ne supprime pas les évaluations déjà
-                sauvegardées. Pour les effacer, déverrouillez l’historique
-                et supprimez-les, ou effacez les données du site dans le navigateur.
-                Cette dernière action efface aussi les préférences locales.
+                Le retrait du consentement ne supprime pas l’historique.
+                Effacez-le après déverrouillage ou supprimez les données du site
+                (préférences incluses).
               </p>
               {hasConsent && (
-                <button type="button" className="settings-secondary-btn" onClick={handleDeleteConsent}>
+                <button
+                  type="button"
+                  className="settings-secondary-btn"
+                  onClick={handleDeleteConsent}
+                >
                   Retirer mon consentement de santé
                 </button>
               )}
             </div>
           )}
         </section>
-
-
 
         <section className="settings-section settings-privacy">
           <h2>Informations</h2>
@@ -513,15 +552,20 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
           </div>
         </section>
 
-
         {canConnect && user && (
-          <button type="button" className="settings-logout" onClick={handleLogout}>
+          <button
+            type="button"
+            className="settings-logout"
+            onClick={handleLogout}
+          >
             <LogOut size={19} aria-hidden="true" />
             Se déconnecter
           </button>
         )}
         {canConnect && user && (
-          <button type="button" className="settings-logout"
+          <button
+            type="button"
+            className="settings-logout"
             onClick={() => {
               setShowDelete(false);
               setDeletePassword("");
@@ -532,44 +576,59 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
             Supprimer définitivement mon compte
           </button>
         )}
-
       </Container>
       {canConnect && user && showDeleteAccount && (
-        <div id="delete-overlay" onClick={event => {
-          if (event.target === event.currentTarget && !deletingAccount) {
-            setShowDeleteAccount(false); setDeletePassword(""); setDeleteAccountError("");
-          }
-        }}>
-          <div className="delete-card" role="dialog" aria-modal="true" aria-labelledby="delete-account-title" aria-describedby="delete-account-description" aria-busy={deletingAccount}>
-            <h2 id="delete-account-title">
-              Supprimer votre compte ?
-            </h2>
+        <div
+          id="delete-overlay"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !deletingAccount) {
+              setShowDeleteAccount(false);
+              setDeletePassword("");
+              setDeleteAccountError("");
+            }
+          }}
+        >
+          <div
+            className="delete-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-title"
+            aria-describedby="delete-account-description"
+            aria-busy={deletingAccount}
+          >
+            <h2 id="delete-account-title">Supprimer votre compte ?</h2>
 
             <p id="delete-account-description">
-              Votre compte sera supprimé définitivement, ainsi que les évaluations
-              locales associées à ce compte sur cet appareil. Les évaluations
-              sans compte, les copies sur d’autres appareils et les fichiers
-              téléchargés ne sont pas effacés par cette action.
+              Votre compte sera supprimé définitivement, ainsi que les
+              évaluations locales associées à ce compte sur cet appareil. Les
+              évaluations sans compte, les copies sur d’autres appareils et les
+              fichiers téléchargés ne sont pas effacés par cette action.
             </p>
 
-            <form onSubmit={handleDeleteAccount} className="settings-contact-form">
+            <form
+              onSubmit={handleDeleteAccount}
+              className="settings-contact-form"
+            >
               <label htmlFor="delete-account-password">
                 Confirmez avec votre mot de passe
               </label>
 
-              <input id="delete-account-password" type="password" autoComplete="current-password" value={deletePassword}
-                onChange={(event) =>
-                  setDeletePassword(event.target.value)
-                }
-                disabled={deletingAccount} required
+              <input
+                id="delete-account-password"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(event) => setDeletePassword(event.target.value)}
+                disabled={deletingAccount}
+                required
               />
 
-              {deleteAccountError && (
-                <p role="alert">{deleteAccountError}</p>
-              )}
+              {deleteAccountError && <p role="alert">{deleteAccountError}</p>}
 
               <div className="delete-actions">
-                <button type="button" disabled={deletingAccount}
+                <button
+                  type="button"
+                  disabled={deletingAccount}
                   onClick={() => {
                     setShowDeleteAccount(false);
                     setDeletePassword("");
@@ -579,7 +638,10 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                   Annuler
                 </button>
 
-                <button type="submit" disabled={deletingAccount || !deletePassword}>
+                <button
+                  type="submit"
+                  disabled={deletingAccount || !deletePassword}
+                >
                   {deletingAccount ? "Suppression…" : "Supprimer"}
                 </button>
               </div>
@@ -588,12 +650,9 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
         </div>
       )}
 
-
       {showDelete && !showDeleteAccount && (
         <Delete
-          onRefuse={() =>
-            setShowDelete(false)
-          }
+          onRefuse={() => setShowDelete(false)}
           onAccept={() => {
             handleDeleteContact();
             setShowDelete(false);

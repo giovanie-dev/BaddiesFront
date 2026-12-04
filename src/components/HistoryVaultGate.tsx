@@ -12,9 +12,11 @@ import "../styles/components/historyVault.scss";
 export default function HistoryVaultGate({
   children,
   showStatus = true,
+  alwaysOpen = false,
 }: {
   children: ReactNode;
   showStatus?: boolean;
+  alwaysOpen?: boolean;
 }) {
   const { status, error, recoveryAvailable } = useHistoryVault();
   const [message, setMessage] = useState("");
@@ -39,8 +41,8 @@ export default function HistoryVaultGate({
   };
 
   if (error) return <p role="alert">{error}</p>;
-  if (status === "loading") return;
-  <p role="status">Vérification de l’historique local…</p>;
+  if (status === "loading")
+    return <p role="status">Vérification de l’historique local…</p>;
 
   const unlocked = status === "unlocked";
 
@@ -54,8 +56,17 @@ export default function HistoryVaultGate({
 
   return (
     <>
-      <details className="history-vault-panel">
-        <summary className="history-vault-summary">
+      <details
+        className={`history-vault-panel${
+          alwaysOpen ? " history-vault-panel--always-open" : ""
+        }`}
+        open={alwaysOpen || undefined}
+      >
+        <summary
+          className="history-vault-summary"
+          onClick={alwaysOpen ? (e) => e.preventDefault() : undefined}
+          tabIndex={alwaysOpen ? -1 : undefined}
+        >
           {unlocked ? (
             <ShieldCheck aria-hidden="true" />
           ) : (
@@ -65,12 +76,14 @@ export default function HistoryVaultGate({
             {unlocked
               ? "Historique déverrouillé"
               : status === "legacy"
-                ? "Protègez votre ancien historique"
+                ? "Protégez votre ancien historique"
                 : status === "empty"
                   ? "Protection de l’historique"
                   : "Historique verrouillé"}
           </span>
-          <ChevronDown className="history-vault-chevron" aria-hidden="true" />
+          {!alwaysOpen && (
+            <ChevronDown className="history-vault-chevron" aria-hidden="true" />
+          )}
         </summary>
         <div className="history-vault-content">
           <div className="history-vault-header">
@@ -79,10 +92,10 @@ export default function HistoryVaultGate({
                 {unlocked
                   ? "Chiffrement local. Verrouillage automatique après 10 minutes d’inactivité."
                   : status === "legacy"
-                    ? "Choisis un mot de passe local pour chiffrer les évaluations déjà enregistrées sans les perdre."
+                    ? "Choisissez un mot de passe local pour chiffrer les évaluations déjà enregistrées sans les perdre."
                     : status === "empty"
-                      ? "Un mot de passe local protégera tes évaluations dès leur premier enregistrement."
-                      : "Saisissez votre mot de passe local pour consulter tes évaluations."}
+                      ? "Un mot de passe local protégera vos évaluations dès leur premier enregistrement."
+                      : "Saisissez votre mot de passe local pour consulter vos évaluations."}
               </p>
             </div>
             <button
@@ -110,7 +123,7 @@ export default function HistoryVaultGate({
                 <span>
                   {recoveryAvailable
                     ? "Conservez votre code dans un endroit sûr, séparément de votre historique."
-                    : "Crée votre code pour retrouver l’accès si vous oubliez votre mot de passe local."}
+                    : "Créez votre code pour retrouver l’accès si vous oubliez votre mot de passe local."}
                 </span>
               </p>
               <button type="button" disabled={busy} onClick={() => open(true)}>
