@@ -117,7 +117,7 @@ function PasswordForm({ mode }: HistoryAccessRequest) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setCopyMessage(
-      "Conserve le fichier dans un endroit sûr, séparément de ton historique.",
+      "Conserve le fichier dans un endroit sûr, séparément de votre historique.",
     );
   };
   const switchForgotten = (value: boolean) => {
@@ -130,7 +130,7 @@ function PasswordForm({ mode }: HistoryAccessRequest) {
   };
 
   const title = prepared
-    ? "Conserve ton code de récupération"
+    ? "Conserve votre code de récupération"
     : forgotten
       ? "Récupérer mon historique"
       : generating
@@ -164,20 +164,20 @@ function PasswordForm({ mode }: HistoryAccessRequest) {
         <h2 id="history-password-title">{title}</h2>
         <p id="history-password-description">
           {prepared
-            ? "Ce code permet de retrouver l’accès si tu oublies ton mot de passe local. Il ne sera pas enregistré en clair dans BADDIES. Conserve-le séparément, par exemple dans ton gestionnaire de mots de passe."
+            ? "Ce code permet de retrouver l’accès si vous oubliez votre mot de  passe local. Il ne sera pas enregistré en clair dans BADDIES."
             : forgotten
-              ? "Saisis le code conservé lors de l’activation de la récupération, puis choisis un nouveau mot de passe local. Le mot de passe de ton compte BADDIES reste inchangé."
+              ? "Saisissez le code conservé lors de l’activation de la récupération, puis choisissez un nouveau mot de passe local. Le mot de passe de votre compte BADDIES reste inchangé."
               : generating
-                ? "Un nouveau code sera proposé. Il remplacera le précédent uniquement lorsque tu confirmeras l’avoir conservé. Ton mot de passe local et tes évaluations seront conservés."
+                ? "Un nouveau code sera proposé. Il remplacera le précédent uniquement lorsque vous confirmerez l’avoir conservé. Votre mot de passe local et vos évaluations seront conservés."
                 : creating
-                  ? "Choisis un mot de passe local distinct de celui du compte BADDIES. À l’étape suivante, conserve ton code de récupération avant d’activer la protection."
-                  : "Utilise le mot de passe local choisi pour cet historique. Te connecter au compte BADDIES ne le déverrouille pas."}
+                  ? "Choisissez un mot de passe local distinct de celui du compte BADDIES. À l’étape suivante, conserve votre code de récupération avant d’activer la protection."
+                  : "Utilisez le mot de passe local choisi pour cet historique. Te connecter au compte BADDIES ne le déverrouille pas."}
         </p>
 
         {prepared ? (
           <>
             <label htmlFor="history-recovery-output">
-              Ton code de récupération
+              Votre code de récupération
             </label>
             <textarea
               id="history-recovery-output"
@@ -198,7 +198,7 @@ function PasswordForm({ mode }: HistoryAccessRequest) {
             </div>
             {copyMessage && <p role="status">{copyMessage}</p>}
             <p className="history-password-warning">
-              Toute personne possédant ce code et ton historique chiffré peut
+              Toute personne possédant ce code et votre historique chiffré peut
               retrouver l’accès. Le code seul ne récupère pas les données
               effacées du navigateur.
             </p>
@@ -232,10 +232,7 @@ function PasswordForm({ mode }: HistoryAccessRequest) {
                   autoCapitalize="characters"
                   autoFocus
                 />
-                <small>
-                  8 groupes de 8 caractères. Tu peux coller le code avec ses
-                  tirets.
-                </small>
+                <small>8 groupes de 8 caractères.</small>
               </>
             )}
             {!generating && (
@@ -308,7 +305,7 @@ function PasswordForm({ mode }: HistoryAccessRequest) {
             <p className="history-password-warning">
               {forgotten
                 ? "Si aucun code n’a été activé auparavant, le mot de passe local reste nécessaire. Sans les deux, l’historique est inaccessible."
-                : "La réinitialisation du compte ne récupère pas l’historique local. Sans ton mot de passe ni ton code de récupération, l’accès est perdu."}
+                : "La réinitialisation du compte ne récupère pas l’historique local. Sans votre mot de passe ni votre code de récupération, l’accès est perdu."}
             </p>
           </>
         )}
