@@ -38,9 +38,14 @@ export function openDB(): Promise<IDBDatabase> {
         return;
       }
       db.onversionchange = function () {
+        connection = undefined;
         db.close();
+      };
+
+      db.onclose = function () {
         connection = undefined;
       };
+
       resolve(db);
     };
 
@@ -60,15 +65,35 @@ export function openDB(): Promise<IDBDatabase> {
 
   return connection;
 }
+async function openTransaction(
+  storeNames: string | string[],
+  mode: IDBTransactionMode,
+): Promise<IDBTransaction> {
+  const currentConnection = openDB();
+  const db = await currentConnection;
 
+  try {
+    return db.transaction(storeNames, mode);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "InvalidStateError") {
+      if (connection === currentConnection) {
+        connection = undefined;
+      }
+
+      const newDb = await openDB();
+
+      return newDb.transaction(storeNames, mode);
+    }
+
+    throw error;
+  }
+}
 async function createTransaction<Type>(
   storeName: string,
   mode: IDBTransactionMode,
   action: (store: IDBObjectStore) => IDBRequest<Type>,
 ) {
-  const db = await openDB();
-
-  const transaction = db.transaction(storeName, mode);
+  const transaction = await openTransaction(storeName, mode);
 
   const store = transaction.objectStore(storeName);
 
@@ -109,11 +134,12 @@ export async function saveHistory(
   expectedVersion: string | undefined,
   legacyHistory?: LegacyHistory,
 ): Promise<void> {
-  const db = await openDB();
+  const transaction = await openTransaction(
+    [encryptedStore, oldStore],
+    "readwrite",
+  );
 
   return new Promise<void>(function (resolve, reject) {
-    const transaction = db.transaction([encryptedStore, oldStore], "readwrite");
-
     const encryptedObjectStore = transaction.objectStore(encryptedStore);
     const oldObjectStore = transaction.objectStore(oldStore);
 
