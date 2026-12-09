@@ -498,8 +498,11 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                 }}
               />
               <span>
-                <strong>Statistiques Google Analytics</strong>
-                <small>Autoriser ou refuser la mesure de fréquentation.</small>
+                <strong>Statistiques Umami</strong>
+                <small>
+                  Autoriser ou refuser la mesure de fréquentation sans cookies
+                  de suivi.
+                </small>
               </span>
             </label>
           </div>
