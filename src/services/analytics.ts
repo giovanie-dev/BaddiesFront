@@ -19,8 +19,9 @@ export async function trackPageView(path: string): Promise<void> {
   if (!navigator.onLine) return;
   if (!import.meta.env.PROD) return;
 
-  // Uniquement la landing page
-  if (path !== "/") return;
+  const allowedPages = ["/", "/home"];
+
+  if (!allowedPages.includes(path.toLowerCase())) return;
 
   try {
     await fetch("https://gateway.umami.is/api/send", {
@@ -35,7 +36,7 @@ export async function trackPageView(path: string): Promise<void> {
         payload: {
           website: "90016e1e-d0e2-4ee6-aafb-b684833e8314",
           hostname: window.location.hostname,
-          url: "/",
+          url: path.toLowerCase() === "/home" ? "/Home" : "/",
           title: "BADDIES",
         },
       }),

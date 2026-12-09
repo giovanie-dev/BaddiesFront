@@ -62,7 +62,8 @@ export default function AnalyticsConsent() {
             <strong>Statistiques</strong>
             <small>
               J'accepte l'utilisation d'Umami pour mesurer la fréquentation de
-              la page de présentation de BADDIES, sans cookies de suivi.
+              la page de présentation et de la page d'accueil de BADDIES, sans
+              cookies de suivi.
             </small>
           </span>
         </label>

@@ -502,8 +502,8 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                 <span>
                   <strong>Statistiques Umami</strong>
                   <small>
-                    Autoriser ou refuser la mesure de fréquentation de la page
-                    de présentation, sans cookies de suivi.
+                    Autoriser ou refuser la mesure de fréquentation des pages de
+                    présentation et d'accueil, sans cookies de suivi.
                   </small>
                 </span>
               </label>

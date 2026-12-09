@@ -249,9 +249,10 @@ export default function Privacy() {
             .
           </li>
           <li>
-            <strong>Umami Cloud (Umami Software, Inc.) :</strong> mesure
-            d'audience facultative, sans cookies de suivi, limitée à la page de
-            présentation de BADDIES après votre consentement.{" "}
+            <strong>Umami Cloud (Umami Software, Inc.) :</strong> La mesure
+            d'audience est limitée à la page de présentation et à la page
+            d'accueil de BADDIES. Les pages d'évaluation, de résultats, de suivi
+            et d'historique ne font l'objet d'aucune mesure d'audience Umami..{" "}
             <a
               href="https://umami.is/privacy"
               target="_blank"

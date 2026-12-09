@@ -23,7 +23,11 @@ import ImmediateHelp from "./pages/ImmediateHelp";
 import AnalyticsConsent from "./components/AnalyticsConsent.tsx";
 import LandingPage from "./pages/Landing.tsx";
 import PageLayout from "./components/PageLayout";
-import { trackPageView } from "./services/analytics";
+import {
+  trackPageView,
+  hasAnalyticsConsent,
+  ANALYTICS_CONSENT_CHANGED,
+} from "./services/analytics";
 import { hasHealthConsent } from "./services/healthConsent.ts";
 
 // Pag
@@ -169,12 +173,26 @@ function AnalyticsTracker() {
   const location = useLocation();
 
   useEffect(() => {
-    void trackPageView(location.pathname);
+    let tracked = false;
+
+    const track = () => {
+      if (!hasAnalyticsConsent() || tracked) return;
+
+      tracked = true;
+      void trackPageView(location.pathname);
+    };
+
+    track();
+
+    window.addEventListener(ANALYTICS_CONSENT_CHANGED, track);
+
+    return () => {
+      window.removeEventListener(ANALYTICS_CONSENT_CHANGED, track);
+    };
   }, [location.pathname]);
 
   return null;
 }
-
 // Animation de chargement
 function LoadingScreen() {
   return (
