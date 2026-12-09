@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { saveAnalyticsConsent } from "../services/analytics";
+import { ANALYTICS_KEY, saveAnalyticsConsent } from "../services/analytics";
 import { hasHealthConsent, saveHealthConsent } from "../services/healthConsent";
 import "../styles/components/analyticsConsent.scss";
-
-const ANALYTICS_KEY = "baddies-umami-consent";
 
 export default function AnalyticsConsent() {
   const age = localStorage.getItem("baddies-age");
@@ -32,8 +30,9 @@ export default function AnalyticsConsent() {
     // sans demande explicite de retrait.
     setVisible(false);
   };
-
-  if (!visible) return null;
+  if (!visible || !canEvaluate) {
+    return null;
+  }
 
   return (
     <section
@@ -63,7 +62,7 @@ export default function AnalyticsConsent() {
             <strong>Statistiques</strong>
             <small>
               J'accepte l'utilisation d'Umami pour mesurer la fréquentation de
-              BADDIES, sans cookies de suivi.
+              la page de présentation de BADDIES, sans cookies de suivi.
             </small>
           </span>
         </label>

@@ -3,11 +3,13 @@ export const ANALYTICS_KEY = "baddies-umami-consent";
 export const ANALYTICS_CONSENT_CHANGED = "analytics-consent-changed";
 
 export function hasAnalyticsConsent(): boolean {
-  return localStorage.getItem(ANALYTICS_KEY) === "accepted";
+  const age = localStorage.getItem("baddies-age");
+  return age === "+15ans" && localStorage.getItem(ANALYTICS_KEY) === "accepted";
 }
-
 export function saveAnalyticsConsent(consent: "accepted" | "refused"): void {
-  localStorage.setItem(ANALYTICS_KEY, consent);
+  const age = localStorage.getItem("baddies-age");
+
+  localStorage.setItem(ANALYTICS_KEY, age === "+15ans" ? consent : "refused");
 
   window.dispatchEvent(new Event(ANALYTICS_CONSENT_CHANGED));
 }

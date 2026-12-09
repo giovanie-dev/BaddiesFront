@@ -483,31 +483,32 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
             )}
           </div>
         </section>
-        <section className="settings-section">
-          <h2>Confidentialité et consentements</h2>
+        {canConnect && (
+          <section className="settings-section">
+            <h2>Confidentialité et consentements</h2>
 
-          <div className="settings-field">
-            <label className="consent-option">
-              <input
-                type="checkbox"
-                checked={analyticsEnabled}
-                onChange={(e) => {
-                  const enabled = e.target.checked;
-                  saveAnalyticsConsent(enabled ? "accepted" : "refused");
-                  setAnalyticsEnabled(enabled);
-                }}
-              />
-              <span>
-                <strong>Statistiques Umami</strong>
-                <small>
-                  Autoriser ou refuser la mesure de fréquentation sans cookies
-                  de suivi.
-                </small>
-              </span>
-            </label>
-          </div>
+            <div className="settings-field">
+              <label className="consent-option">
+                <input
+                  type="checkbox"
+                  checked={analyticsEnabled}
+                  onChange={(e) => {
+                    const enabled = e.target.checked;
+                    saveAnalyticsConsent(enabled ? "accepted" : "refused");
+                    setAnalyticsEnabled(hasAnalyticsConsent());
+                  }}
+                />
 
-          {canConnect && (
+                <span>
+                  <strong>Statistiques Umami</strong>
+                  <small>
+                    Autoriser ou refuser la mesure de fréquentation de la page
+                    de présentation, sans cookies de suivi.
+                  </small>
+                </span>
+              </label>
+            </div>
+
             <div className="settings-field">
               <p>
                 Données de santé : {hasConsent ? "Autorisé" : "Non autorisé"}
@@ -518,6 +519,7 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                 Effacez-le après déverrouillage ou supprimez les données du site
                 (préférences incluses).
               </p>
+
               {hasConsent && (
                 <button
                   type="button"
@@ -528,8 +530,8 @@ export default function Settings({ embedded = false, onClose }: SettingsProps) {
                 </button>
               )}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section className="settings-section settings-privacy">
           <h2>Informations</h2>
